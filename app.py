@@ -1,11 +1,14 @@
 
 import streamlit as st
 
-from matching import (
-    find_matching_agents,
-    select_complementary_team
+from agents import agents
+from matching import calculate_match
+from collaboration import (
+    extract_information,
+    analyse_information,
+    create_report,
+    verify_report
 )
-from collaboration import run_collaboration
 from trust import record_task_result
 
 
@@ -20,9 +23,9 @@ st.subheader("The Agent Collaboration Network")
 st.caption("Discover. Collaborate. Earn Trust.")
 
 st.info(
-    "Prototype notice: Agent profiles and collaboration "
-    "are simulated. Trust changes are recorded from "
-    "human-reviewed prototype outcomes."
+    "Prototype notice: Agent profiles use demo metrics. "
+    "Collaboration uses deterministic Python processing, "
+    "not live AI models."
 )
 
 st.divider()
@@ -33,7 +36,7 @@ st.header("Describe your task")
 
 task = st.text_area(
     "What do you want to accomplish?",
-    placeholder="Example: Analyse a dataset and prepare a report."
+    placeholder="Example: Analyse student feedback and prepare a summary."
 )
 
 # PRIORITIES
@@ -57,7 +60,7 @@ priorities = {
     "trust": trust
 }
 
-# AGENT DISCOVERY
+# DISCOVER REQUIRED AGENTS
 
 if st.button("Find My Agents", type="primary"):
 
@@ -65,14 +68,46 @@ if st.button("Find My Agents", type="primary"):
         st.warning("Please describe your task.")
 
     else:
-        ranked = find_matching_agents(priorities)
-        team = select_complementary_team(ranked, 3)
+        required_roles = [
+            ("research", "ResearchBot"),
+            ("analysis", "AnalysisBot"),
+            ("writing", "WriterBot")
+        ]
 
-        st.session_state["task"] = task
-        st.session_state["team"] = team
+        selected_team = []
 
-        st.session_state.pop("collaboration_result", None)
+        for capability, expected_name in required_roles:
 
+            eligible = [
+                agent for agent in agents
+                if capability in agent["capabilities"]
+            ]
+
+            if eligible:
+                selected = next(
+                    (
+                        agent for agent in eligible
+                        if agent["name"] == expected_name
+                    ),
+                    eligible[0]
+                )
+
+                selected_team.append({
+                    "agent": selected,
+                    "score": calculate_match(selected, priorities)
+                })
+
+        if len(selected_team) == 3:
+            st.session_state["task"] = task
+            st.session_state["team"] = selected_team
+            st.session_state["step_index"] = 0
+            st.session_state["results"] = {}
+            st.session_state["workflow_status"] = "ready"
+            st.session_state["verified"] = False
+            st.session_state["trust_records"] = []
+            st.success("Three complementary agents discovered!")
+        else:
+            st.error("Unable to find all three required agents.")
 
 # RECOMMENDED TEAM
 
@@ -84,150 +119,160 @@ if "team" in st.session_state:
     st.header("Recommended Agent Team")
 
     for item in team:
-
         agent = item["agent"]
 
         with st.container(border=True):
-
             st.subheader(agent["name"])
             st.write("Role:", agent["role"])
             st.write("Match score:", f'{item["score"]}/100')
-            st.write(
-                "Capabilities:",
-                ", ".join(agent["capabilities"])
-            )
-            st.write("Initial trust score:", f'{agent["trust"]}/100')
+            st.write("Capabilities:", ", ".join(agent["capabilities"]))
+            st.write("Demo trust score:", f'{agent["trust"]}/100')
 
-    # COLLABORATION
+    # HUMAN OVERSIGHT
 
     st.divider()
-    st.header("Agent Collaboration")
+    st.header("Human Oversight")
 
-    if st.button("Start Collaboration", type="primary"):
+    status = st.session_state["workflow_status"]
 
-        result = run_collaboration(
-            st.session_state["task"],
-            team
-        )
+    st.write("Workflow status:", status.upper())
 
-        st.session_state["collaboration_result"] = result
+    if status in ["ready", "running"]:
 
-    # COLLABORATION RESULTS
+        step = st.session_state["step_index"]
 
-    if "collaboration_result" in st.session_state:
+        if step < 3:
+            st.write(f"Next operation: {step + 1} of 3")
 
-        result = st.session_state["collaboration_result"]
+            if st.button("Run Next Agent", type="primary"):
 
-        st.success("Prototype collaboration workflow completed!")
+                current_task = st.session_state["task"]
+                results = st.session_state["results"]
 
-        st.subheader("Activity Log")
+                if step == 0:
+                    results["research"] = extract_information(
+                        current_task
+                    )
 
-        for activity in result["activity_log"]:
+                elif step == 1:
+                    results["analysis"] = analyse_information(
+                        results["research"]
+                    )
 
-            with st.expander(
-                f'Step {activity["step"]}: {activity["agent"]}'
-            ):
+                elif step == 2:
+                    results["report"] = create_report(
+                        results["analysis"]
+                    )
 
-                st.write("Role:", activity["role"])
-                st.write("Status:", activity["status"])
-                st.write("Contribution:")
-                st.write(activity["contribution"])
+                st.session_state["step_index"] += 1
 
-        # FINAL CONTRIBUTIONS
+                if st.session_state["step_index"] == 3:
+                    st.session_state["workflow_status"] = "completed"
+                else:
+                    st.session_state["workflow_status"] = "running"
 
-        st.subheader("Final Contributions")
+                st.rerun()
 
-        for contribution in result["final_contributions"]:
+        if st.button("Stop Collaboration"):
+            st.session_state["workflow_status"] = "stopped"
+            st.rerun()
 
-            st.write(
-                f'**{contribution["agent"]}:** '
-                f'{contribution["contribution"]}'
-            )
+    elif status == "stopped":
+        st.warning("Collaboration stopped by human oversight.")
 
-        # HUMAN VERIFICATION
+    elif status == "completed":
+        st.success("All three agents completed their operations.")
+
+    # AGENT ACTIVITY
+
+    st.divider()
+    st.header("Agent Activity Log")
+
+    results = st.session_state["results"]
+
+    if "research" in results:
+        with st.expander("Step 1: ResearchBot", expanded=True):
+            st.write(results["research"])
+
+    if "analysis" in results:
+        with st.expander("Step 2: AnalysisBot", expanded=True):
+            st.write(results["analysis"])
+
+    if "report" in results:
+        with st.expander("Step 3: WriterBot", expanded=True):
+            st.text(results["report"]["final_report"])
+
+    # VERIFICATION
+
+    if status == "completed":
 
         st.divider()
-        st.subheader("Human Verification")
+        st.header("Quality Verification")
 
-        if result.get("verified", False):
-
-            st.success(
-                "This prototype task has already been approved."
+        if "verification" not in results:
+            results["verification"] = verify_report(
+                results["report"]
             )
 
-        else:
+        verification = results["verification"]
 
-            st.info(
-                "Review the contributions before approving "
-                "their reputation updates."
+        for check, passed in verification["checks"].items():
+            st.write(
+                ("✅ " if passed else "❌ ") + check
             )
+
+        st.write(
+            "Verification result:",
+            "PASSED" if verification["passed"] else "FAILED"
+        )
+
+        # HUMAN APPROVAL
+
+        if not st.session_state["verified"]:
 
             approved = st.checkbox(
-                "I have reviewed the contributions and "
-                "approve this prototype task as successful.",
-                key="human_approval"
+                "I reviewed the report and approve this result."
             )
 
-            if st.button("Submit Verification"):
+            if st.button("Submit Human Verification"):
 
-                if approved:
+                if approved and verification["passed"]:
 
-                    for record in result["trust_records"]:
-
-                        agent_record = next(
-                            item["agent"]
-                            for item in team
-                            if item["agent"]["name"] == record["agent"]
-                        )
-
-                        updated_record = record_task_result(
-                            agent_record,
-                            record["task"],
+                    for item in team:
+                        record = record_task_result(
+                            item["agent"],
+                            st.session_state["task"],
                             "verified_success",
-                            "Human-approved prototype contribution."
+                            "Human-reviewed prototype report."
                         )
 
-                        record.update(updated_record)
+                        st.session_state["trust_records"].append(record)
 
-                    result["verified"] = True
-
-                    st.session_state["collaboration_result"] = result
-
+                    st.session_state["verified"] = True
                     st.success("Human verification recorded!")
-
                     st.rerun()
 
                 else:
-
                     st.warning(
-                        "Please review the contributions before approving."
+                        "Review the report and confirm all checks pass."
                     )
 
-        # TRUST RECORDS
+        else:
+            st.success("Human verification completed.")
+
+    # TRUST RECORDS
+
+    if st.session_state["trust_records"]:
 
         st.divider()
-        st.subheader("Trust & Reputation Records")
+        st.header("Trust & Reputation Records")
 
-        for record in result["trust_records"]:
+        for record in st.session_state["trust_records"]:
 
             with st.container(border=True):
-
                 st.write("Agent:", record["agent"])
-                st.write("Task:", record["task"])
                 st.write("Result:", record["result"])
                 st.write("Evidence:", record["evidence"])
-
-                st.write(
-                    "Previous trust:",
-                    record["previous_trust"]
-                )
-
-                st.write(
-                    "Updated trust:",
-                    record["updated_trust"]
-                )
-
-                st.write(
-                    "Reputation change:",
-                    record["change"]
-                )
+                st.write("Previous trust:", record["previous_trust"])
+                st.write("Updated trust:", record["updated_trust"])
+                st.write("Change:", record["change"])

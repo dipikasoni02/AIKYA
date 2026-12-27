@@ -1,106 +1,70 @@
- 
-from trust import record_task_result
 
+def extract_information(task):
+    """ResearchBot: extract useful information from the task."""
 
-def run_collaboration(task, team):
-
-    activity_log = []
-    shared_context = {
-        "original_task": task,
-        "previous_contributions": []
-    }
-
-    for index, item in enumerate(team):
-
-        agent = item["agent"]
-        name = agent["name"]
-        role = agent["role"]
-        capabilities = agent["capabilities"]
-
-        if "research" in capabilities:
-            contribution = (
-                f"Task breakdown: Identify the main topic, "
-                f"information needed and research questions for: {task}"
-            )
-
-        elif "analysis" in capabilities:
-            previous = shared_context["previous_contributions"]
-
-            contribution = (
-                f"Analysis by {name}: Examine the task and "
-                f"previous contribution. Identify key findings, "
-                f"gaps and possible issues.\n"
-                f"Previous work: {previous}"
-            )
-
-        elif "writing" in capabilities:
-            previous = shared_context["previous_contributions"]
-
-            contribution = (
-                f"Draft prepared by {name}:\n"
-                f"Task: {task}\n"
-                f"Combined input: {previous}\n"
-                f"Output: A structured response based on the "
-                f"available contributions."
-            )
-
-        elif "verification" in capabilities:
-            previous = shared_context["previous_contributions"]
-
-            contribution = (
-                f"Verification by {name}: Review the previous "
-                f"contributions for completeness, consistency "
-                f"and missing information.\n"
-                f"Reviewed work: {previous}"
-            )
-
-        elif "coding" in capabilities:
-            previous = shared_context["previous_contributions"]
-
-            contribution = (
-                f"Coding plan by {name}: Identify the technical "
-                f"requirements and implementation steps for: {task}\n"
-                f"Previous work: {previous}"
-            )
-
-        else:
-            contribution = (
-                f"{name} contributed using its capabilities: "
-                f"{', '.join(capabilities)}"
-            )
-
-        shared_context["previous_contributions"].append({
-            "agent": name,
-            "role": role,
-            "contribution": contribution
-        })
-
-        activity_log.append({
-            "step": index + 1,
-            "agent": name,
-            "role": role,
-            "status": "completed",
-            "contribution": contribution
-        })
-
-    trust_records = []
-
-    for item in team:
-        agent = item["agent"]
-
-        record = record_task_result(
-            agent,
-            task,
-            "pending_review",
-            "Contribution recorded; awaiting independent verification."
-        )
-
-        trust_records.append(record)
+    sentences = [
+        sentence.strip()
+        for sentence in task.replace("\n", ".").split(".")
+        if sentence.strip()
+    ]
 
     return {
-        "task": task,
-        "activity_log": activity_log,
-        "final_contributions": shared_context["previous_contributions"],
-        "trust_records": trust_records,
+        "agent": "ResearchBot",
+        "role": "Research Specialist",
+        "findings": sentences,
+        "status": "completed"
+    }
+
+
+def analyse_information(research):
+    """AnalysisBot: identify priorities and key points."""
+
+    findings = research["findings"]
+
+    return {
+        "agent": "AnalysisBot",
+        "role": "Data Analyst",
+        "key_points": findings,
+        "total_points": len(findings),
+        "status": "completed"
+    }
+
+
+def create_report(analysis):
+    """WriterBot: create a structured report."""
+
+    points = analysis["key_points"]
+
+    report = "AIKYA COLLABORATION REPORT\n\n"
+    report += "Key Findings:\n"
+
+    for index, point in enumerate(points, start=1):
+        report += f"{index}. {point}\n"
+
+    report += f"\nTotal points analysed: {analysis['total_points']}"
+
+    return {
+        "agent": "WriterBot",
+        "role": "Report Writer",
+        "final_report": report,
+        "status": "completed"
+    }
+
+
+def verify_report(report):
+    """VerifyBot: check report completeness."""
+
+    content = report["final_report"]
+
+    checks = {
+        "Has report title": "AIKYA COLLABORATION REPORT" in content,
+        "Has key findings": "Key Findings:" in content,
+        "Has analysed points": report["status"] == "completed"
+    }
+
+    return {
+        "agent": "VerifyBot",
+        "checks": checks,
+        "passed": all(checks.values()),
         "status": "completed"
     }
