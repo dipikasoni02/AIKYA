@@ -1,9 +1,8 @@
+ 
+from trust import record_task_result
+
 
 def run_collaboration(task, team):
-    """
-    Run a transparent, simulated multi-agent collaboration.
-    Each agent receives the previous agent's contribution.
-    """
 
     activity_log = []
     shared_context = {
@@ -70,13 +69,11 @@ def run_collaboration(task, team):
                 f"{', '.join(capabilities)}"
             )
 
-        shared_context["previous_contributions"].append(
-            {
-                "agent": name,
-                "role": role,
-                "contribution": contribution
-            }
-        )
+        shared_context["previous_contributions"].append({
+            "agent": name,
+            "role": role,
+            "contribution": contribution
+        })
 
         activity_log.append({
             "step": index + 1,
@@ -86,11 +83,24 @@ def run_collaboration(task, team):
             "contribution": contribution
         })
 
+    trust_records = []
+
+    for item in team:
+        agent = item["agent"]
+
+        record = record_task_result(
+            agent,
+            task,
+            "pending_review",
+            "Contribution recorded; awaiting independent verification."
+        )
+
+        trust_records.append(record)
+
     return {
         "task": task,
         "activity_log": activity_log,
-        "final_contributions": shared_context[
-            "previous_contributions"
-        ],
+        "final_contributions": shared_context["previous_contributions"],
+        "trust_records": trust_records,
         "status": "completed"
     }
