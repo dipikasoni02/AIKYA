@@ -1,13 +1,16 @@
 
-from agents import agents
+from agents import (
+    agents,
+    verify_agent_identity,
+    check_agent_permission
+)
 
 
 def calculate_match(agent, priorities):
-    """
-    Calculate an agent's match score using user priorities.
-    """
-
     total_weight = sum(priorities.values())
+
+    if total_weight == 0:
+        return 0
 
     score = (
         agent["accuracy"] * priorities["accuracy"]
@@ -19,25 +22,29 @@ def calculate_match(agent, priorities):
     return round(score, 2)
 
 
-def check_eligibility(agent, required_capabilities):
-    """
-    Reject agents that lack required capabilities or permissions.
-    """
+def check_eligibility(agent, required_capabilities=None):
 
+    if required_capabilities is None:
+        required_capabilities = []
+
+    # Identity check
+    if not verify_agent_identity(agent):
+        return False
+
+    # Permission check
+    if not check_agent_permission(agent, "read_task"):
+        return False
+
+    # Capability check
     has_capabilities = all(
         capability in agent["capabilities"]
         for capability in required_capabilities
     )
 
-    has_permission = "read_task" in agent["permissions"]
-
-    return has_capabilities and has_permission
+    return has_capabilities
 
 
 def find_matching_agents(priorities, required_capabilities=None):
-    """
-    Filter eligible agents and rank them by match score.
-    """
 
     if required_capabilities is None:
         required_capabilities = []
@@ -45,7 +52,9 @@ def find_matching_agents(priorities, required_capabilities=None):
     eligible_agents = []
 
     for agent in agents:
+
         if check_eligibility(agent, required_capabilities):
+
             score = calculate_match(agent, priorities)
 
             eligible_agents.append({
@@ -61,19 +70,17 @@ def find_matching_agents(priorities, required_capabilities=None):
 
 
 def select_complementary_team(ranked_agents, team_size=3):
-    """
-    Select agents with complementary capabilities.
-    Avoid selecting agents that add no new capabilities.
-    """
 
     selected = []
     covered_capabilities = set()
 
     for item in ranked_agents:
+
         agent = item["agent"]
         capabilities = set(agent["capabilities"])
 
         if not selected or capabilities - covered_capabilities:
+
             selected.append(item)
             covered_capabilities.update(capabilities)
 
@@ -81,3 +88,5 @@ def select_complementary_team(ranked_agents, team_size=3):
             break
 
     return selected
+
+ 
