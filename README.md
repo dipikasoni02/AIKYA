@@ -64,7 +64,6 @@ The prototype demonstrates:
 
 ## 📁 Project Structure
 
-```text
 AIKYA/
 │
 ├── app.py
@@ -74,11 +73,20 @@ AIKYA/
 ├── trust.py
 ├── security.py
 ├── security_dashboard.py
+│
+├── assets/
+│ ├── analysisbot.png
+│ ├── researchbot.png
+│ ├── writerbot.png
+│ ├── verifybot.png
+│ └── codebot.png
+│
+├── README.md
+├── PROPOSAL.md
 ├── DESIGN.md
 ├── ATTACK_RESULTS.md
 ├── AI_USAGE_LOG.md
-└── README.md
-```
+└── SUBMISSION_NOTES.md
 
 ## ⚙️ Run Locally
 
